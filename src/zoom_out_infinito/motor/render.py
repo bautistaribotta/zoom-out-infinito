@@ -138,7 +138,7 @@ def pegar(
 
 
 class Renderizador:
-    def __init__(self, cfg: Configuracion) -> None:
+    def __init__(self, cfg: Configuracion, cache: CacheFotos | None = None) -> None:
         cfg.validar()
         self.cfg = cfg
         self.ancho, self.alto = cfg.ancho, cfg.alto
@@ -148,12 +148,8 @@ class Renderizador:
         self.posiciones = generar_posiciones(
             self.n - 1, cfg.escala_recuadro, cfg.margen, cfg.semilla
         )
-        self._fotos = CacheFotos(
-            list(cfg.fotos),
-            cfg.ancho,
-            cfg.alto,
-            max_ancho=math.ceil(cfg.ancho * cfg.calidad_fuente),
-        )
+        self._fotos = cache if cache is not None else CacheFotos()
+        self._max_ancho = math.ceil(cfg.ancho * cfg.calidad_fuente)
         self._color_borde = tuple(reversed(cfg.color_borde))  # RGB -> BGR
         self._texto = CapaTexto.crear(cfg.texto, cfg.ancho, cfg.alto)
 
@@ -219,7 +215,9 @@ class Renderizador:
         ancho, alto = self.ancho * escala, self.alto * escala
         if x0 >= self.ancho or y0 >= self.alto or x0 + ancho <= 0 or y0 + alto <= 0:
             return
-        piramide = self._fotos.piramide(indice)
+        piramide = self._fotos.piramide(
+            self.cfg.fotos[indice], self.ancho, self.alto, self._max_ancho
+        )
         # El nivel más chico que todavía no haya que agrandar
         imagen = piramide[0]
         for nivel in piramide:

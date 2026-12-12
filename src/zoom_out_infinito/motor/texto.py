@@ -28,7 +28,7 @@ class CapaTexto:
         if not contenido.strip():
             return None
 
-        tamano = max(8, round(cfg.tamano * ancho))
+        tamano = max(8, round(cfg.tamano * min(ancho, alto)))
         fuente = ImageFont.truetype(str(FUENTE), tamano)
         fuente.set_variation_by_axes([min(900, max(100, cfg.peso))])
 

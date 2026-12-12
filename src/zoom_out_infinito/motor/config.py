@@ -25,7 +25,7 @@ class PosicionTexto(str, Enum):
 class ConfigTexto:
     contenido: str = ""  # vacío = sin texto; los saltos de línea separan renglones
     posicion: PosicionTexto = PosicionTexto.CENTRO
-    tamano: float = 0.1  # alto de letra relativo al ancho del video
+    tamano: float = 0.1  # alto de letra relativo al lado más corto del video
     peso: int = 700  # 100 a 900 (Geist variable)
     color: RGB = (255, 255, 255)
     sombra: bool = True

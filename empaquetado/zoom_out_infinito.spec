@@ -3,6 +3,8 @@
 #   .venv\Scripts\pyinstaller.exe --noconfirm --clean empaquetado\zoom_out_infinito.spec
 from pathlib import Path
 
+from PyInstaller.utils.hooks import collect_data_files
+
 RAIZ = Path(SPECPATH).parent
 
 a = Analysis(
@@ -11,6 +13,8 @@ a = Analysis(
     datas=[
         (str(RAIZ / "frontend" / "dist"), "frontend/dist"),
         (str(RAIZ / "src" / "zoom_out_infinito" / "recursos"), "zoom_out_infinito/recursos"),
+        # Ejecutable de ffmpeg que trae imageio-ffmpeg
+        *collect_data_files("imageio_ffmpeg"),
     ],
     hiddenimports=[],
     excludes=["tkinter"],

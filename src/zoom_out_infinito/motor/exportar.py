@@ -11,6 +11,7 @@ from pathlib import Path
 import imageio_ffmpeg
 
 from .config import Configuracion
+from .imagenes import CacheFotos
 from .render import Renderizador
 
 Progreso = Callable[[int, int], None]
@@ -27,12 +28,13 @@ def exportar(
     cancelar: threading.Event | None = None,
     crf: int = 18,
     preset: str = "medium",
+    cache: CacheFotos | None = None,
 ) -> Path:
     """Renderiza el video completo. Escribe a un archivo temporal y lo renombra al
     terminar, así nunca queda un MP4 a medias con el nombre final."""
     salida = Path(salida)
     temporal = salida.with_name(salida.stem + ".parcial.mp4")
-    renderizador = Renderizador(cfg)
+    renderizador = Renderizador(cfg, cache)
     total = renderizador.total_cuadros
 
     comando = [

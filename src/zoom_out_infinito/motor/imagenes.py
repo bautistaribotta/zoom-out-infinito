@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections import OrderedDict
 from pathlib import Path
 
@@ -52,25 +53,27 @@ def crear_piramide(imagen: np.ndarray) -> list[np.ndarray]:
 
 
 class CacheFotos:
-    """Mantiene en memoria solo las pirámides de las fotos usadas recientemente."""
+    """Mantiene en memoria solo las pirámides de las fotos usadas recientemente.
 
-    def __init__(
-        self, rutas: list[Path], ancho: int, alto: int, max_ancho: int, capacidad: int = 10
-    ) -> None:
-        self._rutas = rutas
-        self._ancho = ancho
-        self._alto = alto
-        self._max_ancho = max_ancho
+    La clave incluye la ruta, la fecha de modificación y el tamaño pedido, así una misma
+    caché se puede reutilizar entre renders (por ejemplo, entre vistas previas).
+    """
+
+    def __init__(self, capacidad: int = 10) -> None:
         self._capacidad = capacidad
-        self._cache: OrderedDict[int, list[np.ndarray]] = OrderedDict()
+        self._cache: OrderedDict[tuple, list[np.ndarray]] = OrderedDict()
+        self._lock = threading.Lock()
 
-    def piramide(self, indice: int) -> list[np.ndarray]:
-        if indice in self._cache:
-            self._cache.move_to_end(indice)
-            return self._cache[indice]
-        foto = cargar_foto(self._rutas[indice], self._ancho, self._alto, self._max_ancho)
-        piramide = crear_piramide(foto)
-        self._cache[indice] = piramide
-        if len(self._cache) > self._capacidad:
-            self._cache.popitem(last=False)
+    def piramide(self, ruta: Path, ancho: int, alto: int, max_ancho: int) -> list[np.ndarray]:
+        ruta = Path(ruta)
+        clave = (str(ruta.resolve()), ruta.stat().st_mtime_ns, ancho, alto, max_ancho)
+        with self._lock:
+            if clave in self._cache:
+                self._cache.move_to_end(clave)
+                return self._cache[clave]
+        piramide = crear_piramide(cargar_foto(ruta, ancho, alto, max_ancho))
+        with self._lock:
+            self._cache[clave] = piramide
+            while len(self._cache) > self._capacidad:
+                self._cache.popitem(last=False)
         return piramide

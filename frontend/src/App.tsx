@@ -1,52 +1,132 @@
-import { useEffect, useState } from 'react'
-import { ImagePlus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { obtenerApi, type PyApi } from '@/lib/pywebview'
+import { BarraExportar } from '@/components/barra-exportar'
+import { ListaFotos, type Foto } from '@/components/lista-fotos'
+import { PanelAjustes } from '@/components/panel-ajustes'
+import { VistaPrevia } from '@/components/vista-previa'
+import { AJUSTES_INICIALES, type Ajustes } from '@/lib/ajustes'
+import { base64AUrlVideo, obtenerApi, type EstadoExportacion, type PyApi } from '@/lib/pywebview'
+
+const ESPERA_VISTA_PREVIA_MS = 450
+const INTERVALO_PROGRESO_MS = 250
 
 function App() {
   const [api, setApi] = useState<PyApi | null>(null)
-  const [version, setVersion] = useState<string | null>(null)
-  const [fotos, setFotos] = useState<string[]>([])
+  const [conectado, setConectado] = useState<boolean | null>(null)
+  const [fotos, setFotos] = useState<Foto[]>([])
+  const [cargandoFotos, setCargandoFotos] = useState(false)
+  const [ajustes, setAjustes] = useState(AJUSTES_INICIALES)
+  const [previa, setPrevia] = useState<{ url: string | null; cargando: boolean; error: string | null }>(
+    { url: null, cargando: false, error: null },
+  )
+  const [exportacion, setExportacion] = useState<EstadoExportacion>({ estado: 'inactivo' })
+  const pedidoPrevia = useRef(0)
+
+  const ajustesCompletos: Ajustes = useMemo(
+    () => ({ ...ajustes, fotos: fotos.map((f) => f.ruta) }),
+    [ajustes, fotos],
+  )
 
   useEffect(() => {
-    obtenerApi().then(async (pyApi) => {
+    obtenerApi().then((pyApi) => {
       setApi(pyApi)
-      if (pyApi) setVersion(await pyApi.version())
+      setConectado(pyApi !== null)
     })
   }, [])
 
-  async function elegirFotos() {
+  // Vista previa: se regenera sola un rato después del último cambio.
+  useEffect(() => {
+    if (!api || ajustesCompletos.fotos.length < 2) return
+    const id = ++pedidoPrevia.current
+    const temporizador = setTimeout(async () => {
+      setPrevia((p) => ({ ...p, cargando: true, error: null }))
+      const resultado = await api.previsualizar(ajustesCompletos)
+      if (id !== pedidoPrevia.current || resultado === null) return // llegó un pedido más nuevo
+      setPrevia((anterior) => {
+        if (anterior.url) URL.revokeObjectURL(anterior.url)
+        return resultado.video
+          ? { url: base64AUrlVideo(resultado.video), cargando: false, error: null }
+          : { url: null, cargando: false, error: resultado.error ?? 'No se pudo generar la vista previa.' }
+      })
+    }, ESPERA_VISTA_PREVIA_MS)
+    return () => clearTimeout(temporizador)
+  }, [api, ajustesCompletos])
+
+  // Con menos de 2 fotos no hay vista previa.
+  useEffect(() => {
+    if (fotos.length >= 2) return
+    pedidoPrevia.current++
+    setPrevia((anterior) => {
+      if (anterior.url) URL.revokeObjectURL(anterior.url)
+      return { url: null, cargando: false, error: null }
+    })
+  }, [fotos.length])
+
+  // Progreso de la exportación.
+  useEffect(() => {
+    if (!api || exportacion.estado !== 'exportando') return
+    const intervalo = setInterval(async () => setExportacion(await api.estado_exportacion()),
+      INTERVALO_PROGRESO_MS)
+    return () => clearInterval(intervalo)
+  }, [api, exportacion.estado])
+
+  async function agregarFotos() {
     if (!api) return
-    setFotos(await api.elegir_fotos())
+    setCargandoFotos(true)
+    try {
+      const nuevas = await api.elegir_fotos()
+      setFotos((actuales) => [...actuales, ...nuevas.map((f) => ({ ...f, id: crypto.randomUUID() }))])
+    } finally {
+      setCargandoFotos(false)
+    }
+  }
+
+  async function exportar() {
+    if (!api) return
+    const resultado = await api.exportar(ajustesCompletos)
+    if (resultado.iniciado) {
+      setExportacion({ estado: 'exportando', hecho: 0, total: 0, ruta: resultado.ruta })
+    } else if (resultado.error) {
+      setExportacion({ estado: 'error', error: resultado.error })
+    }
   }
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-8">
-      <header className="flex items-baseline justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Zoom Out Infinito</h1>
-        <span className="font-mono text-xs text-muted-foreground">
-          {api ? `v${version ?? '…'}` : 'sin conexión con Python'}
-        </span>
+    <div className="grid h-svh grid-rows-[auto_1fr]">
+      <header className="flex h-14 items-center justify-between gap-4 border-b border-border px-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-base font-semibold tracking-tight">Zoom Out Infinito</h1>
+          {conectado === false && (
+            <span className="text-xs text-destructive">Sin conexión con Python</span>
+          )}
+        </div>
+        <BarraExportar
+          estado={exportacion}
+          puedeExportar={!!api && fotos.length >= 2}
+          onExportar={exportar}
+          onCancelar={() => api?.cancelar_exportacion()}
+          onMostrar={(ruta) => api?.mostrar_en_carpeta(ruta)}
+        />
       </header>
 
-      <Card className="max-w-md">
-        <CardHeader>
-          <CardTitle>Fotos</CardTitle>
-          <CardDescription>Elegí las fotos que van a formar el zoom out.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Button onClick={elegirFotos} disabled={!api}>
-            <ImagePlus />
-            Elegir fotos
-          </Button>
-          {fotos.length > 0 && (
-            <p className="text-sm text-muted-foreground">{fotos.length} fotos seleccionadas</p>
-          )}
-        </CardContent>
-      </Card>
-    </main>
+      <main className="grid min-h-0 grid-cols-[16rem_1fr_18rem]">
+        <ListaFotos
+          fotos={fotos}
+          onCambiar={setFotos}
+          onAgregar={agregarFotos}
+          cargando={cargandoFotos}
+          deshabilitado={!api}
+        />
+        <VistaPrevia
+          formato={ajustes.formato}
+          url={previa.url}
+          cargando={previa.cargando}
+          error={previa.error}
+          cantidadFotos={fotos.length}
+        />
+        <PanelAjustes ajustes={ajustes} onCambiar={setAjustes} />
+      </main>
+    </div>
   )
 }
 
