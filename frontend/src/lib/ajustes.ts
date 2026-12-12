@@ -6,8 +6,14 @@ export type Suavizado = 'continuo' | 'suave'
 export type PosicionTexto = 'arriba' | 'centro' | 'abajo'
 export type Fuente = 'inter' | 'geist'
 
+// Posición (esquina superior izquierda, 0..1) de un recuadro acomodado a mano.
+export type Posicion = [number, number]
+
 export interface Ajustes {
   fotos: string[]
+  // recuadros[j]: posición fijada a mano del recuadro que va dentro de la foto j, o null
+  recuadros: (Posicion | null)[]
+  evitarCaras: boolean
   formato: Formato
   duracion: number
   escala: number
@@ -27,13 +33,16 @@ export interface Ajustes {
   }
 }
 
-export const AJUSTES_INICIALES: Omit<Ajustes, 'fotos'> = {
+export type AjustesSinFotos = Omit<Ajustes, 'fotos' | 'recuadros'>
+
+export const AJUSTES_INICIALES: AjustesSinFotos = {
   formato: 'horizontal',
   duracion: 1.07,
   escala: 0.29,
   suavizado: 'suave',
   cuadroACuadro: true,
   semilla: 0,
+  evitarCaras: true,
   marco: false,
   grosorMarco: 0.015,
   colorMarco: 'oklch(1 0 0)',

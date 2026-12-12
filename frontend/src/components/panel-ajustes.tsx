@@ -21,15 +21,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   COLORES,
   FORMATOS,
-  type Ajustes,
+  type AjustesSinFotos,
   type Formato,
   type Fuente,
   type PosicionTexto,
   type Suavizado,
 } from '@/lib/ajustes'
 import { cn } from '@/lib/utils'
-
-type AjustesSinFotos = Omit<Ajustes, 'fotos'>
 
 interface Props {
   ajustes: AjustesSinFotos
@@ -114,6 +112,16 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
               <Switch
                 checked={ajustes.cuadroACuadro}
                 onCheckedChange={(cuadroACuadro) => cambiar({ cuadroACuadro })}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3">
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">Evitar caras</span>
+                <span className="text-xs text-muted-foreground">Los recuadros no tapan a nadie</span>
+              </span>
+              <Switch
+                checked={ajustes.evitarCaras}
+                onCheckedChange={(evitarCaras) => cambiar({ evitarCaras })}
               />
             </label>
             <Button

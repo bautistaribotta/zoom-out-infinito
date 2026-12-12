@@ -1,10 +1,24 @@
 // Tipos y acceso al puente que expone pywebview (clase Api en app.py)
-import type { Ajustes } from '@/lib/ajustes'
+import type { Ajustes, Posicion } from '@/lib/ajustes'
 
 export interface FotoElegida {
   ruta: string
   nombre: string
   miniatura: string // data URL JPEG
+  caras: number | null // caras detectadas (null si no se pudo analizar)
+}
+
+// Rectángulo normalizado (x0, y0, x1, y1) dentro de la foto recortada al formato
+export type Rect = [number, number, number, number]
+
+export interface DatosEditor {
+  fondo?: string // foto que contiene el recuadro, recortada al formato (data URL)
+  interior?: string // foto que va adentro del recuadro
+  posicion?: Posicion
+  escala?: number
+  margen?: number
+  caras?: Rect[]
+  error?: string
 }
 
 export interface ResultadoPrevia {
@@ -24,6 +38,7 @@ export interface EstadoExportacion {
 export interface PyApi {
   version(): Promise<string>
   elegir_fotos(): Promise<FotoElegida[]>
+  editor_recuadro(ajustes: Ajustes, indice: number): Promise<DatosEditor>
   previsualizar(ajustes: Ajustes): Promise<ResultadoPrevia | null>
   exportar(ajustes: Ajustes): Promise<{ iniciado: boolean; ruta?: string; error?: string }>
   estado_exportacion(): Promise<EstadoExportacion>

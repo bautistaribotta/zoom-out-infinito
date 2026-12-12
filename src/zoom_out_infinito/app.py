@@ -19,12 +19,16 @@ from PIL import Image, ImageOps
 from zoom_out_infinito import __version__
 from zoom_out_infinito.ajustes import configuracion_desde_ajustes, para_vista_previa
 from zoom_out_infinito.motor import ExportacionCancelada, Renderizador, exportar
-from zoom_out_infinito.motor.imagenes import CacheFotos
+from zoom_out_infinito.motor.caras import detector
+from zoom_out_infinito.motor.imagenes import CacheFotos, cargar_foto
+from zoom_out_infinito.motor.posiciones import calcular_posiciones
 
 DEV_SERVER_URL = "http://localhost:5173"
 TIPOS_IMAGEN = ("Imágenes (*.jpg;*.jpeg;*.png;*.webp;*.bmp)",)
 TIPOS_VIDEO = ("Video MP4 (*.mp4)",)
 LADO_MINIATURA = 320
+LADO_EDITOR = 1280  # foto de fondo del editor de recuadros
+LADO_EDITOR_INTERIOR = 480
 ICONO = Path(__file__).resolve().parent / "recursos" / "icono.ico"
 
 
@@ -42,13 +46,24 @@ def _miniatura(ruta: str) -> dict[str, Any]:
         im.draft("RGB", (LADO_MINIATURA, LADO_MINIATURA))
         im = ImageOps.exif_transpose(im).convert("RGB")
         im.thumbnail((LADO_MINIATURA, LADO_MINIATURA), Image.Resampling.LANCZOS)
+    try:
+        caras = len(detector().caras(Path(ruta)).caras)
+    except Exception:
+        caras = None  # la detección es opcional: si falla, la foto se usa igual
+    return {"ruta": ruta, "nombre": Path(ruta).name, "miniatura": _data_url(im), "caras": caras}
+
+
+def _data_url(im: Image.Image, calidad: int = 82) -> str:
     buffer = io.BytesIO()
-    im.save(buffer, "JPEG", quality=82)
-    return {
-        "ruta": ruta,
-        "nombre": Path(ruta).name,
-        "miniatura": "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode(),
-    }
+    im.save(buffer, "JPEG", quality=calidad)
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+def _recorte(ruta: Path, ancho: int, alto: int, lado: int) -> str:
+    """La foto recortada al formato del video, como data URL."""
+    max_ancho = lado if ancho >= alto else round(lado * ancho / alto)
+    bgr = cargar_foto(ruta, ancho, alto, max_ancho)
+    return _data_url(Image.fromarray(bgr[..., ::-1]), calidad=85)
 
 
 class Api:
@@ -96,6 +111,30 @@ class Api:
             return _miniatura(ruta)
         except Exception:
             return None  # archivo dañado o formato no soportado
+
+    # Editor de recuadros ------------------------------------------------
+
+    def editor_recuadro(self, ajustes: dict[str, Any], indice: int) -> dict[str, Any]:
+        """Datos para acomodar a mano el recuadro que va dentro de la foto `indice`
+        (es decir, la foto indice - 1 achicada): las dos fotos recortadas al formato,
+        la posición actual (automática o fija) y las caras detectadas."""
+        try:
+            cfg = configuracion_desde_ajustes(ajustes)
+            cfg.validar()
+            if not 1 <= indice < len(cfg.fotos):
+                return {"error": "Esa foto no contiene ningún recuadro."}
+            posiciones = calcular_posiciones(cfg)
+            caras = detector().caras(cfg.fotos[indice]).en_recorte(cfg.ancho, cfg.alto)
+            return {
+                "fondo": _recorte(cfg.fotos[indice], cfg.ancho, cfg.alto, LADO_EDITOR),
+                "interior": _recorte(cfg.fotos[indice - 1], cfg.ancho, cfg.alto, LADO_EDITOR_INTERIOR),
+                "posicion": list(posiciones[indice - 1]),
+                "escala": cfg.escala_recuadro,
+                "margen": cfg.margen,
+                "caras": [list(c) for c in caras],
+            }
+        except Exception as exc:
+            return {"error": str(exc)}
 
     # Vista previa --------------------------------------------------------
 

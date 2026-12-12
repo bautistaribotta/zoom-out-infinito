@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from zoom_out_infinito.motor import ConfigTexto, Configuracion, Renderizador, exportar
-from zoom_out_infinito.motor.posiciones import generar_posiciones
+from zoom_out_infinito.motor.caras import CarasFoto, DetectorCaras
+from zoom_out_infinito.motor.posiciones import elegir_posiciones, generar_posiciones
 from zoom_out_infinito.motor.render import LineaDeTiempo
 
 ANCHO, ALTO = 180, 320
@@ -111,3 +112,35 @@ def test_exportar_genera_mp4_con_la_cantidad_de_cuadros(fotos, tmp_path):
     video.release()
     assert cuadros == Renderizador(cfg).total_cuadros
     assert not (tmp_path / "video.parcial.mp4").exists()
+
+
+def test_elegir_posiciones_esquiva_caras():
+    # Una cara grande en la mitad izquierda de todas las fotos: ningún recuadro debe taparla
+    cara = (0.0, 0.0, 0.5, 1.0)
+    pos = elegir_posiciones(20, 0.29, 0.015, semilla=3, caras=[[cara]] * 20)
+    assert all(x >= 0.5 - 1e-9 for x, _ in pos)
+    assert pos == elegir_posiciones(20, 0.29, 0.015, semilla=3, caras=[[cara]] * 20)
+
+
+def test_posicion_fija_se_respeta_y_no_cambia_las_demas():
+    libre = elegir_posiciones(8, 0.3, 0.02, semilla=5)
+    fija = elegir_posiciones(8, 0.3, 0.02, semilla=5, fijas={3: (0.4, 0.1)})
+    assert fija[3] == (0.4, 0.1)
+    assert sum(a != b for a, b in zip(libre, fija)) <= 3  # solo se acomodan los vecinos
+
+
+def test_caras_se_pasan_al_recorte():
+    caras = CarasFoto(2000, 1000, ((0.0, 0.0, 0.25, 0.5), (0.9, 0.5, 1.0, 1.0)))
+    # Recorte cuadrado: se pierden 500 px a cada lado
+    recorte = caras.en_recorte(1080, 1080)
+    # La primera cara (x 0..500 px) queda afuera; la segunda (x 1800..2000) también.
+    assert recorte == []
+    caras = CarasFoto(2000, 1000, ((0.4, 0.2, 0.6, 0.4),))
+    (x0, y0, x1, y1), = caras.en_recorte(1080, 1080)
+    assert (round(x0, 3), y0, round(x1, 3), y1) == (0.3, 0.2, 0.7, 0.4)
+
+
+def test_detector_yunet_carga_y_no_inventa_caras(tmp_path):
+    ruta = tmp_path / "liso.jpg"
+    cv2.imwrite(str(ruta), np.full((480, 640, 3), 128, np.uint8))
+    assert DetectorCaras().caras(ruta).caras == ()

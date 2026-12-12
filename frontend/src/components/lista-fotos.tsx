@@ -15,15 +15,17 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, ImagePlus, Images, X } from 'lucide-react'
+import { GripVertical, ImagePlus, Images, Pin, ScanFace, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import type { Posicion } from '@/lib/ajustes'
 import type { FotoElegida } from '@/lib/pywebview'
 import { cn } from '@/lib/utils'
 
 export interface Foto extends FotoElegida {
   id: string
+  recuadro: Posicion | null // dónde va, fijado a mano, el recuadro que esta foto contiene
 }
 
 interface Props {
@@ -32,9 +34,19 @@ interface Props {
   onAgregar: () => void
   cargando: boolean
   deshabilitado: boolean
+  seleccionada: number | null // en el editor de recuadros
+  onSeleccionar: (indice: number) => void
 }
 
-export function ListaFotos({ fotos, onCambiar, onAgregar, cargando, deshabilitado }: Props) {
+export function ListaFotos({
+  fotos,
+  onCambiar,
+  onAgregar,
+  cargando,
+  deshabilitado,
+  seleccionada,
+  onSeleccionar,
+}: Props) {
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -84,6 +96,8 @@ export function ListaFotos({ fotos, onCambiar, onAgregar, cargando, deshabilitad
                     key={foto.id}
                     foto={foto}
                     indice={indice}
+                    seleccionada={seleccionada === indice}
+                    onSeleccionar={() => onSeleccionar(indice)}
                     onQuitar={() => onCambiar(fotos.filter((f) => f.id !== foto.id))}
                   />
                 ))}
@@ -96,7 +110,15 @@ export function ListaFotos({ fotos, onCambiar, onAgregar, cargando, deshabilitad
   )
 }
 
-function ItemFoto({ foto, indice, onQuitar }: { foto: Foto; indice: number; onQuitar: () => void }) {
+interface PropsItem {
+  foto: Foto
+  indice: number
+  seleccionada: boolean
+  onSeleccionar: () => void
+  onQuitar: () => void
+}
+
+function ItemFoto({ foto, indice, seleccionada, onSeleccionar, onQuitar }: PropsItem) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: foto.id,
   })
@@ -108,6 +130,7 @@ function ItemFoto({ foto, indice, onQuitar }: { foto: Foto; indice: number; onQu
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         'group flex items-center gap-2 rounded-lg p-1.5 hover:bg-muted/60',
+        seleccionada && 'bg-muted ring-1 ring-ring',
         isDragging && 'relative z-10 bg-muted shadow-lg',
       )}
     >
@@ -123,8 +146,31 @@ function ItemFoto({ foto, indice, onQuitar }: { foto: Foto; indice: number; onQu
       <span className="w-5 text-right font-mono text-xs text-muted-foreground tabular-nums">
         {indice + 1}
       </span>
-      <img src={foto.miniatura} alt="" className="size-11 shrink-0 rounded-md object-cover" draggable={false} />
-      <span className="min-w-0 flex-1 truncate text-sm">{foto.nombre}</span>
+      <button
+        type="button"
+        onClick={onSeleccionar}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        aria-pressed={seleccionada}
+      >
+        <img src={foto.miniatura} alt="" className="size-11 shrink-0 rounded-md object-cover" draggable={false} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm">{foto.nombre}</span>
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            {foto.caras !== null && (
+              <span className="flex items-center gap-1" title="Caras detectadas">
+                <ScanFace className="size-3" />
+                {foto.caras}
+              </span>
+            )}
+            {foto.recuadro && (
+              <span className="flex items-center gap-1" title="Recuadro acomodado a mano">
+                <Pin className="size-3" />
+                fijo
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
       <Button
         size="icon-xs"
         variant="ghost"

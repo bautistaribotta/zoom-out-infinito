@@ -20,7 +20,7 @@ import numpy as np
 
 from .config import Configuracion, Suavizado
 from .imagenes import CacheFotos
-from .posiciones import generar_posiciones
+from .posiciones import calcular_posiciones
 from .texto import CapaTexto
 
 ANCHO_MINIMO_VISIBLE = 1.0  # px; los recuadros más chicos no se dibujan
@@ -151,9 +151,7 @@ class Renderizador:
         self.n = len(cfg.fotos)
         self.s = cfg.escala_recuadro
         self.linea = LineaDeTiempo(cfg)
-        self.posiciones = generar_posiciones(
-            self.n - 1, cfg.escala_recuadro, cfg.margen, cfg.semilla
-        )
+        self.posiciones = calcular_posiciones(cfg)
         self._fotos = cache if cache is not None else CacheFotos()
         self._max_ancho = math.ceil(cfg.ancho * cfg.calidad_fuente)
         self._color_borde = tuple(reversed(cfg.color_borde))  # RGB -> BGR

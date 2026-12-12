@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Video } from 'lucide-react'
 
 import { BarraExportar } from '@/components/barra-exportar'
+import { EditorRecuadros } from '@/components/editor-recuadros'
 import { ListaFotos, type Foto } from '@/components/lista-fotos'
 import { PanelAjustes } from '@/components/panel-ajustes'
-import { VistaPrevia } from '@/components/vista-previa'
-import { AJUSTES_INICIALES, type Ajustes } from '@/lib/ajustes'
+import { VistaPrevia, type Modo } from '@/components/vista-previa'
+import { AJUSTES_INICIALES, type Ajustes, type Posicion } from '@/lib/ajustes'
 import { base64AUrlVideo, obtenerApi, type EstadoExportacion, type PyApi } from '@/lib/pywebview'
 
 const ESPERA_VISTA_PREVIA_MS = 450
@@ -21,12 +22,25 @@ function App() {
     { url: null, cargando: false, error: null },
   )
   const [exportacion, setExportacion] = useState<EstadoExportacion>({ estado: 'inactivo' })
+  const [modo, setModo] = useState<Modo>('previa')
+  const [seleccion, setSeleccion] = useState(1) // foto cuyo recuadro se acomoda (1..n-1)
   const pedidoPrevia = useRef(0)
 
   const ajustesCompletos: Ajustes = useMemo(
-    () => ({ ...ajustes, fotos: fotos.map((f) => f.ruta) }),
+    () => ({ ...ajustes, fotos: fotos.map((f) => f.ruta), recuadros: fotos.map((f) => f.recuadro) }),
     [ajustes, fotos],
   )
+  const indiceEditor = Math.min(Math.max(seleccion, 1), Math.max(fotos.length - 1, 1))
+
+  function fijarRecuadro(indice: number, posicion: Posicion | null) {
+    setFotos((actuales) => actuales.map((f, i) => (i === indice ? { ...f, recuadro: posicion } : f)))
+  }
+
+  function seleccionarFoto(indice: number) {
+    setModo('recuadros')
+    // La primera foto no contiene ningún recuadro: se muestra la segunda, que la contiene a ella
+    setSeleccion(Math.max(indice, 1))
+  }
 
   useEffect(() => {
     obtenerApi().then((pyApi) => {
@@ -76,7 +90,7 @@ function App() {
     setCargandoFotos(true)
     try {
       const nuevas = await api.elegir_fotos()
-      setFotos((actuales) => [...actuales, ...nuevas.map((f) => ({ ...f, id: crypto.randomUUID() }))])
+      setFotos((actuales) => [...actuales, ...nuevas.map((f) => ({ ...f, id: crypto.randomUUID(), recuadro: null }))])
     } finally {
       setCargandoFotos(false)
     }
@@ -122,8 +136,21 @@ function App() {
           onAgregar={agregarFotos}
           cargando={cargandoFotos}
           deshabilitado={!api}
+          seleccionada={modo === 'recuadros' && fotos.length >= 2 ? indiceEditor : null}
+          onSeleccionar={seleccionarFoto}
         />
         <VistaPrevia
+          modo={modo}
+          onModo={setModo}
+          editor={
+            <EditorRecuadros
+              api={api}
+              ajustes={ajustesCompletos}
+              indice={indiceEditor}
+              onCambiarIndice={setSeleccion}
+              onFijar={fijarRecuadro}
+            />
+          }
           formato={ajustes.formato}
           url={previa.url}
           cargando={previa.cargando}

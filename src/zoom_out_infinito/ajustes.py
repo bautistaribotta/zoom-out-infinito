@@ -34,6 +34,8 @@ def configuracion_desde_ajustes(ajustes: dict[str, Any]) -> Configuracion:
         borde=float(ajustes.get("grosorMarco", 0.015)) if ajustes.get("marco", False) else 0.0,
         color_borde=oklch_a_rgb(ajustes.get("colorMarco", "oklch(1 0 0)")),
         semilla=int(ajustes.get("semilla", 0)),
+        evitar_caras=bool(ajustes.get("evitarCaras", True)),
+        posiciones_fijas=_posiciones_fijas(ajustes.get("recuadros") or []),
         texto=ConfigTexto(
             izquierda=str(texto.get("izquierda", "")),
             derecha=str(texto.get("derecha", "")),
@@ -43,6 +45,16 @@ def configuracion_desde_ajustes(ajustes: dict[str, Any]) -> Configuracion:
             color=oklch_a_rgb(texto.get("color", "oklch(1 0 0)")),
         ),
     )
+
+
+def _posiciones_fijas(recuadros: list[Any]) -> dict[int, tuple[float, float]]:
+    """`recuadros[j]` es la posición elegida a mano del recuadro que va dentro de la foto j
+    (o null). En el motor eso es el recuadro j - 1: la foto j - 1 dentro de la j."""
+    fijas = {}
+    for j, r in enumerate(recuadros):
+        if j >= 1 and r is not None:
+            fijas[j - 1] = (float(r[0]), float(r[1]))
+    return fijas
 
 
 def para_vista_previa(cfg: Configuracion) -> Configuracion:

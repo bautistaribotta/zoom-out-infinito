@@ -66,6 +66,10 @@ class Configuracion:
     borde: float = 0.0  # grosor del marco, relativo al ancho del recuadro (0 = sin marco)
     color_borde: RGB = (255, 255, 255)
     semilla: int = 0  # misma semilla = mismas posiciones de los recuadros
+    evitar_caras: bool = False  # detecta caras y ubica los recuadros donde no las tapen
+    # Posiciones elegidas a mano: índice i del recuadro (foto i dentro de la i + 1) ->
+    # esquina superior izquierda normalizada (x, y).
+    posiciones_fijas: dict[int, tuple[float, float]] = field(default_factory=dict)
 
     calidad_fuente: float = 2.0  # resolución máxima de cada foto en memoria, en veces el ancho del video
     texto: ConfigTexto = field(default_factory=ConfigTexto)
