@@ -37,14 +37,16 @@ def main() -> None:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("fotos", nargs="+", help="fotos o carpetas, en orden (la primera arranca en pantalla)")
     p.add_argument("-o", "--salida", type=Path, default=Path("zoom_out.mp4"))
-    p.add_argument("--resolucion", type=_resolucion, default=(1080, 1920), help="ANCHOxALTO")
+    p.add_argument("--resolucion", type=_resolucion, default=(1440, 1080), help="ANCHOxALTO")
     p.add_argument("--fps", type=int, default=30)
-    p.add_argument("--duracion", type=float, default=1.8, help="segundos por transición")
-    p.add_argument("--escala", type=float, default=0.32, help="tamaño del recuadro (0.05 a 0.8)")
-    p.add_argument("--borde", type=float, default=0.015)
+    p.add_argument("--duracion", type=float, default=1.07, help="segundos por transición")
+    p.add_argument("--escala", type=float, default=0.29, help="tamaño del recuadro (0.05 a 0.8)")
+    p.add_argument("--borde", type=float, default=0.0)
     p.add_argument("--semilla", type=int, default=0)
-    p.add_argument("--suave", action="store_true", help="frenar en cada foto")
-    p.add_argument("--texto", default="", help=r"texto superpuesto; usar \n para cortar renglones")
+    p.add_argument("--continuo", action="store_true", help="velocidad constante, sin frenar")
+    p.add_argument("--fluido", action="store_true", help="sin efecto cuadro a cuadro")
+    p.add_argument("--texto-izquierda", default="", help='por ejemplo "my 2026"')
+    p.add_argument("--texto-derecha", default="", help='por ejemplo "in pictures"')
     p.add_argument("--posicion-texto", choices=[x.value for x in PosicionTexto], default="centro")
     args = p.parse_args()
 
@@ -58,9 +60,11 @@ def main() -> None:
         escala_recuadro=args.escala,
         borde=args.borde,
         semilla=args.semilla,
-        suavizado=Suavizado.SUAVE if args.suave else Suavizado.CONTINUO,
+        suavizado=Suavizado.CONTINUO if args.continuo else Suavizado.SUAVE,
+        pasos_por_segundo=None if args.fluido else 9.2,
         texto=ConfigTexto(
-            contenido=args.texto.replace("\\n", "\n"),
+            izquierda=args.texto_izquierda,
+            derecha=args.texto_derecha,
             posicion=PosicionTexto(args.posicion_texto),
         ),
     )

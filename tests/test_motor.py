@@ -73,7 +73,7 @@ def test_el_primer_cuadro_es_la_primera_foto_a_pantalla_completa(fotos):
 
 
 def test_cambio_entre_cuadros_consecutivos_es_gradual(fotos):
-    r = Renderizador(_cfg(fotos))
+    r = Renderizador(_cfg(fotos, pasos_por_segundo=None))
     anterior = r.cuadro(0).astype(np.int16)
     for k in range(1, r.total_cuadros):
         actual = r.cuadro(k).astype(np.int16)
@@ -81,10 +81,24 @@ def test_cambio_entre_cuadros_consecutivos_es_gradual(fotos):
         anterior = actual
 
 
+def test_cuadro_a_cuadro_repite_cuadros_entre_pasos():
+    """Con 9.2 pasos por segundo a 30 fps, la imagen cambia cada 3 o 4 cuadros."""
+    r = Renderizador.__new__(Renderizador)
+    r.cfg = Configuracion(fotos=[], fps=30, pasos_por_segundo=9.2)
+    tiempos = [r.tiempo_animado(k / 30) for k in range(300)]
+    cambios = [k for k in range(1, 300) if tiempos[k] != tiempos[k - 1]]
+    assert {b - a for a, b in zip(cambios, cambios[1:])} <= {3, 4}
+
+
 def test_texto_se_dibuja(fotos):
     sin = Renderizador(_cfg(fotos)).cuadro(0)
-    con = Renderizador(_cfg(fotos, texto=ConfigTexto(contenido="my 2026\nin pictures"))).cuadro(0)
-    assert np.abs(con.astype(np.int16) - sin.astype(np.int16)).sum() > 0
+    texto = ConfigTexto(izquierda="my 2026", derecha="in pictures")
+    con = Renderizador(_cfg(fotos, texto=texto)).cuadro(0)
+    diferencia = np.abs(con.astype(np.int16) - sin.astype(np.int16)).max(axis=2) > 0
+    columnas = np.flatnonzero(diferencia.any(axis=0))
+    # Una parte a cada lado y el centro libre
+    assert columnas.min() < ANCHO * 0.3 and columnas.max() > ANCHO * 0.7
+    assert not diferencia[:, int(ANCHO * 0.45):int(ANCHO * 0.55)].any()
 
 
 def test_exportar_genera_mp4_con_la_cantidad_de_cuadros(fotos, tmp_path):

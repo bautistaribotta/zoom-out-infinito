@@ -1,8 +1,10 @@
 // Ajustes del video. Se mandan tal cual a Python (ver src/zoom_out_infinito/ajustes.py).
+// Los valores iniciales reproducen el video de ejemplo "my 2026 in pictures".
 
-export type Formato = 'vertical' | 'cuadrado' | 'horizontal'
+export type Formato = 'vertical' | 'cuadrado' | 'horizontal' | 'panoramico'
 export type Suavizado = 'continuo' | 'suave'
 export type PosicionTexto = 'arriba' | 'centro' | 'abajo'
+export type Fuente = 'inter' | 'geist'
 
 export interface Ajustes {
   fotos: string[]
@@ -10,31 +12,37 @@ export interface Ajustes {
   duracion: number
   escala: number
   suavizado: Suavizado
+  cuadroACuadro: boolean
   semilla: number
   marco: boolean
   grosorMarco: number
   colorMarco: string
   texto: {
-    contenido: string
+    izquierda: string
+    derecha: string
     posicion: PosicionTexto
     tamano: number
+    fuente: Fuente
     color: string
   }
 }
 
 export const AJUSTES_INICIALES: Omit<Ajustes, 'fotos'> = {
-  formato: 'vertical',
-  duracion: 1.8,
-  escala: 0.32,
-  suavizado: 'continuo',
+  formato: 'horizontal',
+  duracion: 1.07,
+  escala: 0.29,
+  suavizado: 'suave',
+  cuadroACuadro: true,
   semilla: 0,
-  marco: true,
+  marco: false,
   grosorMarco: 0.015,
   colorMarco: 'oklch(1 0 0)',
   texto: {
-    contenido: '',
+    izquierda: `my ${new Date().getFullYear()}`,
+    derecha: 'in pictures',
     posicion: 'centro',
-    tamano: 0.1,
+    tamano: 0.052,
+    fuente: 'inter',
     color: 'oklch(1 0 0)',
   },
 }
@@ -52,5 +60,6 @@ export const COLORES: { nombre: string; valor: string; clase: string }[] = [
 export const FORMATOS: { valor: Formato; nombre: string; detalle: string }[] = [
   { valor: 'vertical', nombre: 'Vertical', detalle: '9:16' },
   { valor: 'cuadrado', nombre: 'Cuadrado', detalle: '1:1' },
-  { valor: 'horizontal', nombre: 'Horizontal', detalle: '16:9' },
+  { valor: 'horizontal', nombre: 'Horizontal', detalle: '4:3' },
+  { valor: 'panoramico', nombre: 'Ancho', detalle: '16:9' },
 ]

@@ -65,8 +65,14 @@ class LineaDeTiempo:
         return Momento(self.n - 2, 1.0)
 
 
+# Curva de velocidad ajustada al video de ejemplo: casi se detiene cuando una foto llena
+# la pantalla (10 % de la velocidad media) y en la mitad de la transición va al 190 %.
+FRENADA = 0.9
+
+
 def _suave(u: float) -> float:
-    return u * u * (3 - 2 * u)
+    """Progreso con velocidad proporcional a 1 - FRENADA * cos(2πu)."""
+    return u - FRENADA / (2 * math.pi) * math.sin(2 * math.pi * u)
 
 
 def _cobertura(inicio: float, fin: float, n: int) -> np.ndarray:
@@ -152,6 +158,7 @@ class Renderizador:
         self._max_ancho = math.ceil(cfg.ancho * cfg.calidad_fuente)
         self._color_borde = tuple(reversed(cfg.color_borde))  # RGB -> BGR
         self._texto = CapaTexto.crear(cfg.texto, cfg.ancho, cfg.alto)
+        self._ultimo: tuple[float, np.ndarray] | None = None
 
     @property
     def duracion(self) -> float:
@@ -164,7 +171,23 @@ class Renderizador:
     def cuadro(self, indice: int) -> np.ndarray:
         return self.cuadro_en(indice / self.cfg.fps)
 
+    def tiempo_animado(self, t: float) -> float:
+        """Con el efecto cuadro a cuadro, la animación solo avanza a saltos: el tiempo se
+        redondea hacia abajo al último paso, así se repite el mismo cuadro hasta el siguiente."""
+        pasos = self.cfg.pasos_por_segundo
+        if not pasos:
+            return t
+        return math.floor(t * pasos + 1e-6) / pasos
+
     def cuadro_en(self, t: float) -> np.ndarray:
+        t = self.tiempo_animado(t)
+        if self._ultimo is not None and self._ultimo[0] == t:
+            return self._ultimo[1].copy()
+        lienzo = self._componer_en(t)
+        self._ultimo = (t, lienzo)
+        return lienzo.copy()
+
+    def _componer_en(self, t: float) -> np.ndarray:
         m = self.linea.momento(t)
         u = _suave(m.progreso) if self.cfg.suavizado == Suavizado.SUAVE else m.progreso
         lienzo = self.componer(m.transicion, u)

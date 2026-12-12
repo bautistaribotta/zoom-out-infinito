@@ -7,34 +7,39 @@ from typing import Any
 
 from zoom_out_infinito.motor import ConfigTexto, Configuracion, PosicionTexto, Suavizado
 from zoom_out_infinito.motor.colores import oklch_a_rgb
+from zoom_out_infinito.motor.config import Fuente
 
 FORMATOS: dict[str, tuple[int, int]] = {
     "vertical": (1080, 1920),
     "cuadrado": (1080, 1080),
-    "horizontal": (1920, 1080),
+    "horizontal": (1440, 1080),  # 4:3, como el video de ejemplo
+    "panoramico": (1920, 1080),
 }
+PASOS_POR_SEGUNDO = 9.2  # efecto cuadro a cuadro medido en el video de ejemplo
 LADO_VISTA_PREVIA = 640
-FPS_VISTA_PREVIA = 24
+FPS_VISTA_PREVIA = 30  # igual que el video final, para que el cuadro a cuadro se vea igual
 
 
 def configuracion_desde_ajustes(ajustes: dict[str, Any]) -> Configuracion:
-    ancho, alto = FORMATOS[ajustes.get("formato", "vertical")]
+    ancho, alto = FORMATOS[ajustes.get("formato", "horizontal")]
     texto = ajustes.get("texto") or {}
     return Configuracion(
         fotos=[Path(r) for r in ajustes.get("fotos", [])],
         ancho=ancho,
         alto=alto,
-        fps=int(ajustes.get("fps", 30)),
-        duracion_transicion=float(ajustes.get("duracion", 1.8)),
-        suavizado=Suavizado(ajustes.get("suavizado", "continuo")),
-        escala_recuadro=float(ajustes.get("escala", 0.32)),
-        borde=float(ajustes.get("grosorMarco", 0.015)) if ajustes.get("marco", True) else 0.0,
+        duracion_transicion=float(ajustes.get("duracion", 1.07)),
+        suavizado=Suavizado(ajustes.get("suavizado", "suave")),
+        pasos_por_segundo=PASOS_POR_SEGUNDO if ajustes.get("cuadroACuadro", True) else None,
+        escala_recuadro=float(ajustes.get("escala", 0.29)),
+        borde=float(ajustes.get("grosorMarco", 0.015)) if ajustes.get("marco", False) else 0.0,
         color_borde=oklch_a_rgb(ajustes.get("colorMarco", "oklch(1 0 0)")),
         semilla=int(ajustes.get("semilla", 0)),
         texto=ConfigTexto(
-            contenido=str(texto.get("contenido", "")),
+            izquierda=str(texto.get("izquierda", "")),
+            derecha=str(texto.get("derecha", "")),
             posicion=PosicionTexto(texto.get("posicion", "centro")),
-            tamano=float(texto.get("tamano", 0.1)),
+            tamano=float(texto.get("tamano", 0.052)),
+            fuente=Fuente(texto.get("fuente", "inter")),
             color=oklch_a_rgb(texto.get("color", "oklch(1 0 0)")),
         ),
     )

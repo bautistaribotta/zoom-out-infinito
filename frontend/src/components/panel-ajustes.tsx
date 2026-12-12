@@ -3,6 +3,7 @@ import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
+  Monitor,
   RectangleHorizontal,
   RectangleVertical,
   Shuffle,
@@ -10,18 +11,19 @@ import {
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   COLORES,
   FORMATOS,
   type Ajustes,
   type Formato,
+  type Fuente,
   type PosicionTexto,
   type Suavizado,
 } from '@/lib/ajustes'
@@ -38,12 +40,14 @@ const ICONO_FORMATO: Record<Formato, ReactNode> = {
   vertical: <RectangleVertical />,
   cuadrado: <Square />,
   horizontal: <RectangleHorizontal />,
+  panoramico: <Monitor />,
 }
 
 export function PanelAjustes({ ajustes, onCambiar }: Props) {
   const cambiar = (parcial: Partial<AjustesSinFotos>) => onCambiar({ ...ajustes, ...parcial })
   const cambiarTexto = (parcial: Partial<AjustesSinFotos['texto']>) =>
     cambiar({ texto: { ...ajustes.texto, ...parcial } })
+  const hayTexto = Boolean(ajustes.texto.izquierda.trim() || ajustes.texto.derecha.trim())
 
   return (
     <aside className="flex min-h-0 flex-col border-l border-border">
@@ -53,14 +57,14 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
             <ToggleGroup
               variant="outline"
               spacing={0}
-              className="w-full"
+              className="grid w-full grid-cols-4"
               value={[ajustes.formato]}
               onValueChange={(v) => v[0] && cambiar({ formato: v[0] as Formato })}
             >
               {FORMATOS.map((f) => (
-                <ToggleGroupItem key={f.valor} value={f.valor} className="h-auto flex-1 flex-col gap-1 py-2">
+                <ToggleGroupItem key={f.valor} value={f.valor} className="h-auto flex-col gap-1 px-1 py-2">
                   {ICONO_FORMATO[f.valor]}
-                  <span className="text-xs">{f.nombre}</span>
+                  <span className="text-[11px]">{f.nombre}</span>
                   <span className="font-mono text-[10px] text-muted-foreground">{f.detalle}</span>
                 </ToggleGroupItem>
               ))}
@@ -73,10 +77,10 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
             <Deslizador
               etiqueta="Duración por foto"
               valor={ajustes.duracion}
-              texto={`${ajustes.duracion.toFixed(1)} s`}
-              min={0.8}
+              texto={`${ajustes.duracion.toFixed(2)} s`}
+              min={0.6}
               max={4}
-              paso={0.1}
+              paso={0.01}
               onCambio={(duracion) => cambiar({ duracion })}
             />
             <Deslizador
@@ -98,10 +102,20 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
                 value={[ajustes.suavizado]}
                 onValueChange={(v) => v[0] && cambiar({ suavizado: v[0] as Suavizado })}
               >
-                <ToggleGroupItem value="continuo" className="flex-1">Continuo</ToggleGroupItem>
                 <ToggleGroupItem value="suave" className="flex-1">Frena en cada foto</ToggleGroupItem>
+                <ToggleGroupItem value="continuo" className="flex-1">Continuo</ToggleGroupItem>
               </ToggleGroup>
             </div>
+            <label className="flex items-center justify-between gap-3">
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">Cuadro a cuadro</span>
+                <span className="text-xs text-muted-foreground">Avanza a saltos, como stop-motion</span>
+              </span>
+              <Switch
+                checked={ajustes.cuadroACuadro}
+                onCheckedChange={(cuadroACuadro) => cambiar({ cuadroACuadro })}
+              />
+            </label>
             <Button
               variant="secondary"
               size="sm"
@@ -110,6 +124,82 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
               <Shuffle />
               Mezclar posiciones de los recuadros
             </Button>
+          </Seccion>
+
+          <Separator />
+
+          <Seccion titulo="Texto">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="texto-izquierda" className="text-xs text-muted-foreground">Izquierda</Label>
+                <Input
+                  id="texto-izquierda"
+                  placeholder="my 2026"
+                  value={ajustes.texto.izquierda}
+                  onChange={(e) => cambiarTexto({ izquierda: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="texto-derecha" className="text-xs text-muted-foreground">Derecha</Label>
+                <Input
+                  id="texto-derecha"
+                  placeholder="in pictures"
+                  value={ajustes.texto.derecha}
+                  onChange={(e) => cambiarTexto({ derecha: e.target.value })}
+                />
+              </div>
+            </div>
+            {hayTexto && (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="flex flex-col gap-2">
+                    <Label>Altura</Label>
+                    <ToggleGroup
+                      variant="outline"
+                      spacing={0}
+                      size="sm"
+                      className="w-full"
+                      value={[ajustes.texto.posicion]}
+                      onValueChange={(v) => v[0] && cambiarTexto({ posicion: v[0] as PosicionTexto })}
+                    >
+                      <ToggleGroupItem value="arriba" className="flex-1" aria-label="Arriba">
+                        <AlignVerticalJustifyStart />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="centro" className="flex-1" aria-label="Centro">
+                        <AlignVerticalJustifyCenter />
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="abajo" className="flex-1" aria-label="Abajo">
+                        <AlignVerticalJustifyEnd />
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label>Tipografía</Label>
+                    <ToggleGroup
+                      variant="outline"
+                      spacing={0}
+                      size="sm"
+                      className="w-full"
+                      value={[ajustes.texto.fuente]}
+                      onValueChange={(v) => v[0] && cambiarTexto({ fuente: v[0] as Fuente })}
+                    >
+                      <ToggleGroupItem value="inter" className="flex-1">Inter</ToggleGroupItem>
+                      <ToggleGroupItem value="geist" className="flex-1">Geist</ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </div>
+                <Deslizador
+                  etiqueta="Tamaño"
+                  valor={ajustes.texto.tamano}
+                  texto={`${(ajustes.texto.tamano * 100).toFixed(1)}`}
+                  min={0.03}
+                  max={0.12}
+                  paso={0.002}
+                  onCambio={(tamano) => cambiarTexto({ tamano })}
+                />
+                <SelectorColor valor={ajustes.texto.color} onCambio={(color) => cambiarTexto({ color })} />
+              </>
+            )}
           </Seccion>
 
           <Separator />
@@ -130,56 +220,6 @@ export function PanelAjustes({ ajustes, onCambiar }: Props) {
                   onCambio={(grosorMarco) => cambiar({ grosorMarco })}
                 />
                 <SelectorColor valor={ajustes.colorMarco} onCambio={(colorMarco) => cambiar({ colorMarco })} />
-              </>
-            )}
-          </Seccion>
-
-          <Separator />
-
-          <Seccion titulo="Texto">
-            <Textarea
-              placeholder={'my 2026\nin pictures'}
-              value={ajustes.texto.contenido}
-              onChange={(e) => cambiarTexto({ contenido: e.target.value })}
-              rows={2}
-              className="resize-none"
-            />
-            {ajustes.texto.contenido.trim() && (
-              <>
-                <div className="flex flex-col gap-2">
-                  <Label>Posición</Label>
-                  <ToggleGroup
-                    variant="outline"
-                    spacing={0}
-                    size="sm"
-                    className="w-full"
-                    value={[ajustes.texto.posicion]}
-                    onValueChange={(v) => v[0] && cambiarTexto({ posicion: v[0] as PosicionTexto })}
-                  >
-                    <ToggleGroupItem value="arriba" className="flex-1" aria-label="Arriba">
-                      <AlignVerticalJustifyStart />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="centro" className="flex-1" aria-label="Centro">
-                      <AlignVerticalJustifyCenter />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="abajo" className="flex-1" aria-label="Abajo">
-                      <AlignVerticalJustifyEnd />
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-                <Deslizador
-                  etiqueta="Tamaño"
-                  valor={ajustes.texto.tamano}
-                  texto={`${Math.round(ajustes.texto.tamano * 100)}`}
-                  min={0.04}
-                  max={0.2}
-                  paso={0.005}
-                  onCambio={(tamano) => cambiarTexto({ tamano })}
-                />
-                <SelectorColor
-                  valor={ajustes.texto.color}
-                  onCambio={(color) => cambiarTexto({ color })}
-                />
               </>
             )}
           </Seccion>

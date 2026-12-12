@@ -1,4 +1,5 @@
-"""Texto superpuesto fijo (no hace zoom), dibujado con la tipografía Geist."""
+"""Texto superpuesto fijo (no hace zoom): una parte pegada a la izquierda y otra a la
+derecha, sobre la misma línea, dejando libre el centro del cuadro."""
 
 from __future__ import annotations
 
@@ -7,11 +8,23 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from .config import ConfigTexto, PosicionTexto
+from .config import ConfigTexto, Fuente, PosicionTexto
 
-FUENTE = Path(__file__).resolve().parents[1] / "recursos" / "fuentes" / "Geist-Variable.ttf"
-INTERLINEADO = 0.12  # relativo al tamaño de letra
-MARGEN_VERTICAL = 0.12  # relativo al alto del video, para arriba/abajo
+CARPETA_FUENTES = Path(__file__).resolve().parents[1] / "recursos" / "fuentes"
+ARCHIVOS = {
+    Fuente.INTER: CARPETA_FUENTES / "InterVariable.woff2",
+    Fuente.GEIST: CARPETA_FUENTES / "Geist-Variable.ttf",
+}
+TAMANO_OPTICO_INTER = 24  # variante entre texto y display; iguala el ancho de SF Pro
+
+
+def _cargar_fuente(cfg: ConfigTexto, tamano: int) -> ImageFont.FreeTypeFont:
+    fuente = ImageFont.truetype(str(ARCHIVOS[cfg.fuente]), tamano)
+    peso = min(900, max(100, cfg.peso))
+    ejes = [e["name"] for e in fuente.get_variation_axes()]
+    valores = [TAMANO_OPTICO_INTER if nombre == b"Optical size" else peso for nombre in ejes]
+    fuente.set_variation_by_axes(valores)
+    return fuente
 
 
 class CapaTexto:
@@ -24,43 +37,40 @@ class CapaTexto:
 
     @classmethod
     def crear(cls, cfg: ConfigTexto, ancho: int, alto: int) -> CapaTexto | None:
-        contenido = cfg.contenido.strip("\n")
-        if not contenido.strip():
+        izquierda, derecha = cfg.izquierda.strip(), cfg.derecha.strip()
+        if not izquierda and not derecha:
             return None
 
-        tamano = max(8, round(cfg.tamano * min(ancho, alto)))
-        fuente = ImageFont.truetype(str(FUENTE), tamano)
-        fuente.set_variation_by_axes([min(900, max(100, cfg.peso))])
+        lado = min(ancho, alto)
+        fuente = _cargar_fuente(cfg, max(8, round(cfg.tamano * lado)))
+        margen = cfg.margen * lado
+        alto_mayuscula = -fuente.getbbox("H", anchor="ls")[1]
 
-        capa = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
-        dibujo = ImageDraw.Draw(capa)
-        espaciado = round(tamano * INTERLINEADO)
-        caja = dibujo.multiline_textbbox(
-            (0, 0), contenido, font=fuente, spacing=espaciado, align="center"
-        )
-        alto_texto = caja[3] - caja[1]
         if cfg.posicion == PosicionTexto.ARRIBA:
-            y = alto * MARGEN_VERTICAL
+            base = margen + alto_mayuscula
         elif cfg.posicion == PosicionTexto.ABAJO:
-            y = alto * (1 - MARGEN_VERTICAL) - alto_texto
-        else:
-            y = (alto - alto_texto) / 2
-        origen = (ancho / 2, y - caja[1])
-        argumentos = dict(font=fuente, spacing=espaciado, align="center", anchor="ma")
+            base = alto - margen
+        else:  # centrado vertical sobre la altura de las mayúsculas
+            base = (alto + alto_mayuscula) / 2
+
+        textos = [(izquierda, (margen, base), "ls"), (derecha, (ancho - margen, base), "rs")]
+        capa = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
 
         if cfg.sombra:
             sombra = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
-            desplazamiento = max(1, tamano // 30)
-            ImageDraw.Draw(sombra).multiline_text(
-                (origen[0], origen[1] + desplazamiento), contenido, fill=(0, 0, 0, 150),
-                **argumentos,
-            )
-            capa = Image.alpha_composite(
-                capa, sombra.filter(ImageFilter.GaussianBlur(max(1, tamano // 12)))
-            )
-            dibujo = ImageDraw.Draw(capa)
+            dibujo_sombra = ImageDraw.Draw(sombra)
+            desplazamiento = max(1, round(alto_mayuscula / 20))
+            for texto, (x, y), ancla in textos:
+                if texto:
+                    dibujo_sombra.text((x, y + desplazamiento), texto, font=fuente,
+                                       fill=(0, 0, 0, 140), anchor=ancla)
+            radio = max(1, round(alto_mayuscula / 8))
+            capa = Image.alpha_composite(capa, sombra.filter(ImageFilter.GaussianBlur(radio)))
 
-        dibujo.multiline_text(origen, contenido, fill=(*cfg.color, 255), **argumentos)
+        dibujo = ImageDraw.Draw(capa)
+        for texto, posicion, ancla in textos:
+            if texto:
+                dibujo.text(posicion, texto, font=fuente, fill=(*cfg.color, 255), anchor=ancla)
 
         rgba = np.asarray(capa)
         filas = np.flatnonzero(rgba[..., 3].any(axis=1))

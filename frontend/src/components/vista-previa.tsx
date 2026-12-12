@@ -4,10 +4,12 @@ import { Spinner } from '@/components/ui/spinner'
 import type { Formato } from '@/lib/ajustes'
 import { cn } from '@/lib/utils'
 
+// El ancho es el mayor posible sin pasarse del alto disponible (unidades de contenedor).
 const PROPORCION: Record<Formato, string> = {
-  vertical: 'aspect-[9/16] h-full max-w-full',
-  cuadrado: 'aspect-square h-full max-w-full',
-  horizontal: 'aspect-video w-full max-h-full',
+  vertical: 'aspect-[9/16] w-[min(100cqw,calc(100cqh*9/16))]',
+  cuadrado: 'aspect-square w-[min(100cqw,100cqh)]',
+  horizontal: 'aspect-[4/3] w-[min(100cqw,calc(100cqh*4/3))]',
+  panoramico: 'aspect-video w-[min(100cqw,calc(100cqh*16/9))]',
 }
 
 interface Props {
@@ -21,7 +23,7 @@ interface Props {
 export function VistaPrevia({ formato, url, cargando, error, cantidadFotos }: Props) {
   return (
     <section className="flex min-h-0 min-w-0 flex-col items-center justify-center gap-3 bg-[oklch(0.12_0_0)] p-8">
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
         <div
           className={cn(
             'relative overflow-hidden rounded-xl bg-card ring-1 ring-border transition-[aspect-ratio]',
