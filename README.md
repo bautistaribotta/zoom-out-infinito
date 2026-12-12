@@ -45,6 +45,32 @@ Usando el build de producción:
 cd frontend; npm run build; cd ..; .venv\Scripts\python.exe main.py
 ```
 
+## Motor de render desde la terminal
+
+Las fotos van en orden: la primera arranca en pantalla completa y la última es la que queda al final.
+
+```powershell
+$env:PYTHONPATH = "src"; .venv\Scripts\python.exe -m zoom_out_infinito.motor carpeta_con_fotos -o video.mp4 --texto "my 2026\nin pictures"
+```
+
+Opciones: `--resolucion 1080x1920`, `--fps`, `--duracion` (segundos por transición), `--escala` (tamaño del recuadro), `--borde`, `--semilla` (cambia las posiciones de los recuadros), `--suave` (frena en cada foto), `--posicion-texto arriba|centro|abajo`.
+
+## Tests
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m pytest
+```
+
+## Empaquetado
+
+```powershell
+cd frontend; npm run build; cd ..
+.venv\Scripts\pyinstaller.exe --noconfirm --clean --distpath build\dist --workpath build\work empaquetado\zoom_out_infinito.spec
+```
+
+El ejecutable queda en `build\dist\Zoom Out Infinito.exe`.
+
 ## Agregar componentes de shadcn
 
 ```powershell
