@@ -62,14 +62,26 @@ Opciones: `--resolucion 1080x1920`, `--fps`, `--duracion` (segundos por transici
 .venv\Scripts\python.exe -m pytest
 ```
 
-## Empaquetado
+## Empaquetado e instalador
+
+Requiere [Inno Setup 6](https://jrsoftware.org/isinfo.php). Un solo comando compila la interfaz, genera el `.exe` portable y el instalador:
 
 ```powershell
-cd frontend; npm run build; cd ..
-.venv\Scripts\pyinstaller.exe --noconfirm --clean --distpath build\dist --workpath build\work empaquetado\zoom_out_infinito.spec
+.\empaquetado\construir.ps1
 ```
 
-El ejecutable queda en `build\dist\Zoom Out Infinito.exe`.
+- `build\portable\Zoom Out Infinito.exe`: ejecutable portable (un solo archivo).
+- `build\instalador\ZoomOutInfinito-Setup-<versión>.exe`: instalador. Se instala sin permisos de administrador, crea accesos en el menú Inicio y, si se elige, en el Escritorio.
+
+La versión sale de `src/zoom_out_infinito/__init__.py`.
+
+## Descargas
+
+Los instaladores se publican en [Releases](https://github.com/bautistaribotta/zoom-out-infinito/releases). Para publicar una versión nueva:
+
+```powershell
+gh release create v<versión> "build\instalador\ZoomOutInfinito-Setup-<versión>.exe" --title "Zoom Out Infinito <versión>" --notes "..."
+```
 
 ## Agregar componentes de shadcn
 

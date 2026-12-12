@@ -1,11 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Empaquetado con PyInstaller. Uso (desde la raíz del repo, con el frontend ya compilado):
-#   .venv\Scripts\pyinstaller.exe --noconfirm --clean empaquetado\zoom_out_infinito.spec
+# Empaquetado con PyInstaller (desde la raíz del repo, con el frontend ya compilado).
+#
+#   Un solo .exe portable:
+#     .venv\Scripts\pyinstaller.exe --noconfirm --clean empaquetado\zoom_out_infinito.spec
+#
+#   Carpeta para el instalador de Inno Setup (abre más rápido):
+#     $env:ZOI_CARPETA = "1"; .venv\Scripts\pyinstaller.exe --noconfirm --clean empaquetado\zoom_out_infinito.spec
+import os
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files
 
 RAIZ = Path(SPECPATH).parent
+NOMBRE = "Zoom Out Infinito"
+EN_CARPETA = os.environ.get("ZOI_CARPETA") == "1"
 
 a = Analysis(
     [str(RAIZ / "main.py")],
@@ -21,13 +29,8 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name="Zoom Out Infinito",
-    console=False,
-    upx=False,
-)
+if EN_CARPETA:
+    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name=NOMBRE, console=False, upx=False)
+    coll = COLLECT(exe, a.binaries, a.datas, name=NOMBRE, upx=False)
+else:
+    exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name=NOMBRE, console=False, upx=False)
