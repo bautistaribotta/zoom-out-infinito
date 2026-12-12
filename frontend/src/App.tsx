@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Video } from 'lucide-react'
 
 import { BarraExportar } from '@/components/barra-exportar'
 import { ListaFotos, type Foto } from '@/components/lista-fotos'
@@ -94,8 +95,13 @@ function App() {
   return (
     <div className="grid h-svh grid-rows-[auto_1fr]">
       <header className="flex h-14 items-center justify-between gap-4 border-b border-border px-4">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-base font-semibold tracking-tight">Zoom Out Infinito</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+            <span className="flex size-7 items-center justify-center rounded-md bg-card ring-1 ring-border">
+              <Video className="size-4" />
+            </span>
+            Zoom Out Infinito
+          </h1>
           {conectado === false && (
             <span className="text-xs text-destructive">Sin conexión con Python</span>
           )}

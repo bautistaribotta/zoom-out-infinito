@@ -25,6 +25,7 @@ DEV_SERVER_URL = "http://localhost:5173"
 TIPOS_IMAGEN = ("Imágenes (*.jpg;*.jpeg;*.png;*.webp;*.bmp)",)
 TIPOS_VIDEO = ("Video MP4 (*.mp4)",)
 LADO_MINIATURA = 320
+ICONO = Path(__file__).resolve().parent / "recursos" / "icono.ico"
 
 
 def ruta_frontend() -> Path:
@@ -200,7 +201,7 @@ def main() -> None:
         background_color="#0A0A0A",
     )
     api._vincular(ventana)
-    webview.start(debug=modo_dev)
+    webview.start(debug=modo_dev, icon=str(ICONO))
 
 
 if __name__ == "__main__":

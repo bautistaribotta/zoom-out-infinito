@@ -31,6 +31,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=..\src\zoom_out_infinito\recursos\icono.ico
 UninstallDisplayIcon={app}\{#Ejecutable}
 UninstallDisplayName={#Nombre}
 CloseApplications=yes
